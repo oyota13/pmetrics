@@ -23,6 +23,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	top := fs.Int("top", 0, "keep only the N highest-ranked prompts")
 	sortBy := fs.String("sort", "words", "rank by words, chars or repetition")
 	format := fs.String("format", "table", "output format: table or csv")
+	minWords := fs.Int("min-words", 0, "skip prompts with fewer words")
 	showVersion := fs.Bool("version", false, "print version and exit")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -31,8 +32,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 		fmt.Fprintln(stdout, version)
 		return nil
 	}
-	if *top < 0 {
-		return fmt.Errorf("--top must not be negative")
+	if *top < 0 || *minWords < 0 {
+		return fmt.Errorf("--top and --min-words must not be negative")
 	}
 	switch *sortBy {
 	case "words", "chars", "repetition":
@@ -57,7 +58,14 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}
 	stats := make([]PromptStats, 0, len(prompts))
 	for _, p := range prompts {
-		stats = append(stats, Analyze(p.Name(), p.Text))
+		s := Analyze(p.Name(), p.Text)
+		if s.Words < *minWords {
+			continue
+		}
+		stats = append(stats, s)
+	}
+	if len(stats) == 0 {
+		return fmt.Errorf("no prompts matched the filters")
 	}
 	SortStats(stats, *sortBy)
 	if *top > 0 && *top < len(stats) {

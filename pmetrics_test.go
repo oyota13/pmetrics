@@ -83,3 +83,20 @@ func TestRunCSV(t *testing.T) {
 		t.Fatalf("unexpected csv: %q", out.String())
 	}
 }
+
+func TestRunMinWords(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "short.txt"), []byte("two words"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "long.txt"), []byte("one two three four five"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if err := run([]string{"--format", "csv", "--min-words", "3", dir}, &out, &errOut); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "short.txt") || !strings.Contains(out.String(), "long.txt") {
+		t.Fatalf("filter failed: %q", out.String())
+	}
+}
